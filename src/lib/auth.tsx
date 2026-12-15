@@ -17,6 +17,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { firebaseConfig, GOOGLE_WEB_CLIENT_ID, isFirebaseConfigured, isGoogleConfigured } from '../config/firebase';
 
 const GUEST_KEY = 'fuellog:guest';
@@ -53,8 +54,9 @@ function auth(): Auth {
     authInstance = getAuth(getApp());
   } else {
     const app = initializeApp(firebaseConfig);
-    // keep users signed in across app restarts
-    authInstance = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+    // keep users signed in across app restarts. The browser build of firebase/auth has no
+    // getReactNativePersistence; there getAuth() already keeps the login in the browser.
+    authInstance = Platform.OS === 'web' ? getAuth(app) : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
   }
   return authInstance;
 }
@@ -66,9 +68,10 @@ const toAccount = (u: User): AccountInfo => ({
   provider: u.providerData.some((p) => p.providerId === 'google.com') ? 'google' : 'password',
 });
 
-// Google Sign-In is a native module: it exists in the APK, not in Expo Go.
+// Google Sign-In is a native module: it exists in the APK, not in Expo Go or a browser.
 const isExpoGo = isRunningInExpoGo();
-const googleAvailable = isGoogleConfigured && !isExpoGo;
+const isWeb = Platform.OS === 'web';
+const googleAvailable = isGoogleConfigured && !isExpoGo && !isWeb;
 
 /** Lets the app keep its backup in a hidden folder of the user's own Google Drive. It can't see any other Drive files. */
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -182,7 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    if (!googleAvailable) throw new Error(isExpoGo ? 'Google sign-in works in the installed app (APK), not in Expo Go.' : 'Google sign-in is not set up yet.');
+    if (!googleAvailable) throw new Error(isExpoGo || isWeb ? 'Google sign-in works in the installed app (APK) only.' : 'Google sign-in is not set up yet.');
     const { GoogleSignin } = await google();
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const res = await GoogleSignin.signIn();
