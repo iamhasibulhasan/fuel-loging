@@ -13,8 +13,9 @@ Fuel, mileage, servicing and engine-oil logbook for Android, built with React Na
 - **Dashboard**: odometer, average mileage, fuel cost per km, total spend, oil and service status, this month's summary, a spending breakdown, a 6-month chart and recent activity.
 - **Reports**: average, last, best and worst mileage, fuel cost and running cost per km, average fuel price, estimated tank range, monthly charts (cost, litres, distance, mileage) and a month-by-month table.
 - **Regions**: Bangladesh is the default (BDT ৳, km, litre, km/L). Presets for India, Pakistan, Nepal, UAE, Saudi Arabia, Qatar, Kuwait, Oman, Malaysia, Singapore, Japan, China, Korea, Germany, France, Italy, UK, USA, Canada and Australia. Currency and units can also be set by hand.
-- **Data**: stored offline on the device. JSON backup/restore and CSV export (for Excel or Google Sheets) through the share sheet.
-- **Login**: email/password, Google, or guest (Firebase Authentication). Records stay on the phone in every case.
+- **Data**: stored offline on the device. JSON backup/restore, a full Excel export (every record, vehicles and profile) and CSV export through the share sheet.
+- **Google Drive backup**: when signed in with Google, everything is saved automatically after every change to a hidden app folder in the user's own Google Drive. Signing in on a new phone brings it all back; if that phone already has records, both are combined. Free: it uses the user's Drive space, not the app's.
+- **Login**: email/password, Google, or guest (Firebase Authentication). Guests and email users keep their records on the phone only.
 - **Profile**: name, phone, email, address, driving licence (with an expiry reminder), blood group, emergency contact and a profile photo.
 - **Look and feel**: animated "FL" logo, animated dashboard and charts, and light, dark or system theme.
 
@@ -37,6 +38,7 @@ Until this is done, the login screen offers guest mode only.
 3. **Project settings → Your apps → Add app → Web.** Copy the `firebaseConfig` values into [src/config/firebase.ts](src/config/firebase.ts).
 4. **Authentication → Sign-in method → Google → Web SDK configuration.** Copy the **Web client ID** into `GOOGLE_WEB_CLIENT_ID` in the same file.
 5. **Project settings → Your apps → Add app → Android** with package `com.renosiatech.fuelburn`. Add the **SHA-1** fingerprint shown in the summary of each GitHub Actions build. If you later sign with your own keystore, add that SHA-1 as well.
+6. **Google Drive backup:** open [console.cloud.google.com/apis/library/drive.googleapis.com](https://console.cloud.google.com/apis/library/drive.googleapis.com), pick the same project and click **Enable**. The app only asks for the `drive.appdata` permission (its own hidden folder), which Google lists as non-sensitive.
 
 Email login works in Expo Go. Google login only works in the built APK.
 
@@ -78,7 +80,8 @@ src/app/            screens (Expo Router)
   service.tsx       add/edit service
   oil.tsx           add/edit engine oil change
   vehicle.tsx       add/edit vehicle
-src/lib/            data store, statistics, units & country presets, backup
+src/lib/            data store, statistics, units & country presets, backup,
+                    Google Drive backup (backupEngine.ts, drive.ts), Excel writer
 src/components/     shared UI
 plugins/            Expo config plugin for release signing
 ```

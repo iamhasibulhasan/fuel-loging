@@ -70,10 +70,41 @@ const toAccount = (u: User): AccountInfo => ({
 const isExpoGo = isRunningInExpoGo();
 const googleAvailable = isGoogleConfigured && !isExpoGo;
 
+/** Lets the app keep its backup in a hidden folder of the user's own Google Drive. It can't see any other Drive files. */
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+let configured = false;
 async function google() {
   const mod = await import('@react-native-google-signin/google-signin');
-  mod.GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+  if (!configured) {
+    mod.GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID, scopes: [DRIVE_SCOPE] });
+    configured = true;
+  }
   return mod;
+}
+
+/** An access token for the signed-in Google account (used for Google Drive). Never shows any screen. */
+export async function googleDriveToken(): Promise<string> {
+  if (!googleAvailable) throw new Error('Google Drive backup works in the installed app only.');
+  const { GoogleSignin } = await google();
+  if (!GoogleSignin.getCurrentUser()) {
+    const res = await GoogleSignin.signInSilently();
+    if (res.type !== 'success') throw new Error('Please sign out and sign in with Google again.');
+  }
+  return (await GoogleSignin.getTokens()).accessToken;
+}
+
+/** Shows Google's screen asking to allow Drive backups. Returns false if the user said no. */
+export async function askDrivePermission(): Promise<boolean> {
+  const { GoogleSignin } = await google();
+  const res = await GoogleSignin.addScopes({ scopes: [DRIVE_SCOPE] });
+  return res?.type === 'success';
+}
+
+/** Forget a token Google rejected, so the next googleDriveToken() fetches a fresh one. */
+export async function dropGoogleToken(token: string) {
+  const { GoogleSignin } = await google();
+  await GoogleSignin.clearCachedAccessToken(token).catch(() => {});
 }
 
 /** Turns Firebase error codes into messages people understand. */

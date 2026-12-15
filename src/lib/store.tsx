@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { mergeData } from './merge';
 import type { AppData, FuelLog, OilLog, Profile, ServiceLog, Settings, Vehicle } from './types';
 import { DEFAULT_SETTINGS } from './units';
 
@@ -38,6 +39,8 @@ interface Store {
   saveLog: <C extends Collection>(c: C, log: LogOf<C>) => void;
   deleteLog: (c: Collection, id: string) => void;
   replaceAll: (d: AppData) => void;
+  /** combines a backup with the data on this phone (nothing is removed) */
+  mergeBackup: (backup: AppData) => void;
   resetAll: () => void;
 }
 
@@ -124,6 +127,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const replaceAll = useCallback((d: AppData) => setData(d), []);
+  const mergeBackup = useCallback((backup: AppData) => setData((d) => mergeData(d, backup)), []);
   const resetAll = useCallback(() => setData(EMPTY), []);
 
   const activeVehicle = useMemo(
@@ -145,9 +149,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveLog,
       deleteLog,
       replaceAll,
+      mergeBackup,
       resetAll,
     }),
-    [data, ready, activeVehicle, setActiveVehicle, updateSettings, saveProfile, saveVehicle, deleteVehicle, saveLog, deleteLog, replaceAll, resetAll],
+    [data, ready, activeVehicle, setActiveVehicle, updateSettings, saveProfile, saveVehicle, deleteVehicle, saveLog, deleteLog, replaceAll, mergeBackup, resetAll],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

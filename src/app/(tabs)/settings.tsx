@@ -3,7 +3,9 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { Select } from '../../components/Select';
 import { Avatar, Card, Col, Field, Icon, Row, Screen, SectionTitle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { exportBackup, exportCsv, pickBackup } from '../../lib/backup';
+import { exportBackup, exportCsv, exportExcel, pickBackup } from '../../lib/backup';
+import { useCloudBackup } from '../../lib/cloudBackup';
+import { fmtDateTime } from '../../lib/format';
 import { deletePhoto } from '../../lib/photo';
 import type { ThemePref } from '../../lib/theme';
 import { setReturnRoute } from '../../lib/themeRoute';
@@ -15,6 +17,7 @@ import { COUNTRIES, economyUnitLabel, VOLUME_LABEL, VOLUME_NAME } from '../../li
 export default function SettingsScreen() {
   const { data, settings, updateSettings, replaceAll, resetAll } = useStore();
   const auth = useAuth();
+  const cloud = useCloudBackup();
 
   const applyCountry = (code: string) => {
     const c = COUNTRIES.find((x) => x.code === code);
@@ -77,6 +80,17 @@ export default function SettingsScreen() {
     ]);
   };
 
+  // Drive backup needs a Google account: guests and email users sign out (records stay) and sign in with Google
+  const doGoogleBackup = () =>
+    Alert.alert(
+      'Google Drive backup',
+      'Sign in with Google to back up your data to your own Google Drive automatically. Your records stay on this phone while you switch.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', onPress: () => auth.signOut().catch((e) => Alert.alert('Sign out failed', String(e?.message ?? e))) },
+      ],
+    );
+
   const pr = data.profile;
   const contact = [pr.phone, pr.email].filter(Boolean);
 
@@ -120,6 +134,50 @@ export default function SettingsScreen() {
           </>
         ) : (
           <MenuRow icon="login" title="Sign in / Create account" sub="You’re using Fuel Burn as a guest" onPress={doSignOut} last />
+        )}
+      </Card>
+
+      <SectionTitle>Google Drive backup</SectionTitle>
+      <Card style={{ paddingVertical: 4 }}>
+        {cloud.enabled ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
+              <Icon
+                name={cloud.state === 'error' ? 'cloud-alert' : cloud.state === 'idle' ? 'cloud-check-outline' : 'cloud-sync-outline'}
+                size={22}
+                color={cloud.state === 'error' ? colors.danger : colors.primary}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 15 }}>
+                  {cloud.state === 'checking'
+                    ? 'Checking Google Drive…'
+                    : cloud.state === 'saving'
+                      ? 'Backing up…'
+                      : cloud.lastBackupAt
+                        ? `Last backup: ${fmtDateTime(cloud.lastBackupAt)}`
+                        : 'Not backed up yet'}
+                </Text>
+                <Text style={{ color: cloud.state === 'error' ? colors.danger : colors.sub, fontSize: 12, marginTop: 2 }}>
+                  {cloud.state === 'error' && cloud.error ? cloud.error : 'Saved automatically after every change, in your own Google Drive.'}
+                </Text>
+              </View>
+            </View>
+            <MenuRow
+              icon="cloud-upload-outline"
+              title="Back up now"
+              sub="Also restores your backup if this phone hasn’t got it yet"
+              onPress={() => run(cloud.backUpNow)}
+              last
+            />
+          </>
+        ) : (
+          <MenuRow
+            icon="google-drive"
+            title="Turn on Google Drive backup"
+            sub={auth.status === 'user' ? 'Needs Google sign-in. You’re signed in with email.' : 'Sign in with Google to back up automatically and get your data back on a new phone.'}
+            onPress={doGoogleBackup}
+            last
+          />
         )}
       </Card>
 
@@ -217,6 +275,7 @@ export default function SettingsScreen() {
       <Card style={{ paddingVertical: 4 }}>
         <MenuRow icon="cloud-upload-outline" title="Export backup (JSON)" sub="Save to Drive, WhatsApp, email…" onPress={() => run(() => exportBackup(data))} />
         <MenuRow icon="cloud-download-outline" title="Restore from backup" sub="Replace data with a backup file" onPress={doImport} />
+        <MenuRow icon="file-excel-outline" title="Export all data (Excel)" sub="Every record, vehicle and your profile, in one file" onPress={() => run(() => exportExcel(data))} />
         <MenuRow icon="file-delimited-outline" title="Export as CSV" sub="Open in Excel / Google Sheets" onPress={() => run(() => exportCsv(data))} />
         <MenuRow icon="delete-forever-outline" title="Erase all data" danger onPress={doReset} last />
       </Card>

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../lib/auth';
+import { CloudBackupProvider } from '../lib/cloudBackup';
 import { DataProvider, useStore } from '../lib/store';
 import { applyTheme, colors, type ThemeName } from '../lib/theme';
 import { consumeReturnRoute } from '../lib/themeRoute';
@@ -83,7 +84,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <DataProvider>
         <AuthProvider>
-          <Gate />
+          <CloudBackupProvider>
+            <Gate />
+          </CloudBackupProvider>
         </AuthProvider>
       </DataProvider>
     </SafeAreaProvider>

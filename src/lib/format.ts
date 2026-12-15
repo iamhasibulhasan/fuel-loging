@@ -44,6 +44,15 @@ export function fmtDate(s: string | null | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+/** "15 Dec 2026, 9:30 PM" in the phone's time zone, from an ISO timestamp */
+export function fmtDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  const h = d.getHours();
+  return `${fmtDate(toISODate(d))}, ${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 export function monthLabel(key: string, short = false): string {
   const [y, m] = key.split('-').map(Number);
   return short ? `${MONTHS[m - 1]} ${String(y).slice(2)}` : `${MONTHS[m - 1]} ${y}`;
