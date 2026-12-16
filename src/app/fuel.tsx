@@ -1,10 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { close, confirmOdometer, FormActions, NoVehicle, VehiclePicker } from '../components/FormParts';
+import { close, confirmOdometer, FormActions, NoVehicle, remindOilChange, VehiclePicker } from '../components/FormParts';
 import { Card, Chips, Col, DateField, Field, Label, Row, Screen } from '../components/ui';
 import { fmtMoney, fmtNum, numToInput, parseNum, todayISO, uid } from '../lib/format';
-import { readingBefore } from '../lib/stats';
+import { oilReminder, readingBefore } from '../lib/stats';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import type { FuelLog, FuelType, VolumeUnit } from '../lib/types';
@@ -92,6 +92,8 @@ export default function FuelForm() {
     confirmOdometer(odo, prev, unit, () => {
       saveLog('fuel', log);
       close();
+      // at the pump: check the engine oil against this reading (new entries only, not edits)
+      if (!existing) remindOilChange(oilReminder(data, vehicle.id, odo), unit);
     });
   };
 

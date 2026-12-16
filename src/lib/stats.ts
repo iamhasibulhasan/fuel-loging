@@ -254,6 +254,35 @@ export function computeStats(data: AppData, vehicle: Vehicle): VehicleStats {
   };
 }
 
+export interface OilReminder {
+  /** `due`: past the change point; `soon`: within 10% of the interval */
+  level: 'due' | 'soon';
+  last: OilLog;
+  nextAt: number;
+  /** distance driven on this oil */
+  used: number;
+  /** distance left before the change (negative when overdue) */
+  remaining: number;
+}
+
+/**
+ * Whether the engine oil needs changing, given an odometer reading just entered (e.g. at a
+ * fill-up). Uses the higher of that reading and the highest one already recorded, so a
+ * back-dated entry doesn't hide a change that is already due.
+ */
+export function oilReminder(data: AppData, vehicleId: string, odometer: number): OilReminder | null {
+  const last = data.oils.filter((o) => o.vehicleId === vehicleId).sort(byOdo).pop();
+  if (!last || last.intervalKm <= 0) return null;
+  const current = Math.max(odometer, lastOdometer(data, vehicleId) ?? odometer);
+  const nextAt = last.odometer + last.intervalKm;
+  const used = current - last.odometer;
+  const remaining = nextAt - current;
+  if (used < 0) return null;
+  if (remaining <= 0) return { level: 'due', last, nextAt, used, remaining };
+  if (remaining <= last.intervalKm * 0.1) return { level: 'soon', last, nextAt, used, remaining };
+  return null;
+}
+
 /** highest odometer reading on or before `date` (used to sanity-check new entries) */
 export function readingBefore(data: AppData, vehicleId: string, date: string, excludeId?: string): number | null {
   const all = [...data.fuel, ...data.services, ...data.oils].filter(

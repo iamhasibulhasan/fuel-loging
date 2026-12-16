@@ -4,19 +4,22 @@ import { Text, View } from 'react-native';
 import { close, confirmOdometer, FormActions, NoVehicle, VehiclePicker } from '../components/FormParts';
 import { Card, Chips, Col, DateField, Field, Row, Screen, SwitchRow } from '../components/ui';
 import { fmtNum, numToInput, parseNum, todayISO, uid } from '../lib/format';
-import { readingBefore } from '../lib/stats';
+import { lastOdometer, readingBefore } from '../lib/stats';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import type { OilLog } from '../lib/types';
 import { OIL_INTERVALS } from '../lib/units';
 
 export default function OilForm() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `odometer` comes from the fill-up reminder: the reading that made the change due
+  const { id, odometer: odoParam } = useLocalSearchParams<{ id?: string; odometer?: string }>();
   const { data, settings, activeVehicle, saveLog, deleteLog } = useStore();
   const existing = id ? data.oils.find((o) => o.id === id) : undefined;
 
   const [vehicleId, setVehicleId] = useState(existing?.vehicleId ?? activeVehicle?.id ?? '');
   const vehicle = data.vehicles.find((v) => v.id === vehicleId);
+  // a new oil change starts at the vehicle's current odometer (the latest reading, e.g. from a fill-up)
+  const currentOdo = (vid: string) => numToInput(lastOdometer(data, vid));
 
   // remember the last oil used for this vehicle to speed up entry
   const lastOil = useMemo(
@@ -25,7 +28,7 @@ export default function OilForm() {
   );
 
   const [date, setDate] = useState(existing?.date ?? todayISO());
-  const [odometer, setOdometer] = useState(numToInput(existing?.odometer));
+  const [odometer, setOdometer] = useState(existing ? numToInput(existing.odometer) : (odoParam ?? currentOdo(vehicleId)));
   const [oilName, setOilName] = useState(existing?.oilName ?? lastOil?.oilName ?? 'Engine Oil');
   const [grade, setGrade] = useState(existing?.grade ?? lastOil?.grade ?? '');
   const [quantity, setQuantity] = useState(numToInput(existing?.quantity ?? lastOil?.quantity));
@@ -73,7 +76,14 @@ export default function OilForm() {
   return (
     <Screen>
       <Stack.Screen options={{ title: existing ? 'Edit Oil Change' : 'Engine Oil Change' }} />
-      <VehiclePicker value={vehicleId} onChange={setVehicleId} />
+      <VehiclePicker
+        value={vehicleId}
+        onChange={(vid) => {
+          // keep a typed reading; otherwise switch to the other vehicle's current odometer
+          if (!existing && odometer === currentOdo(vehicleId)) setOdometer(currentOdo(vid));
+          setVehicleId(vid);
+        }}
+      />
 
       <Card>
         <DateField label="Date" value={date} onChange={setDate} />

@@ -44,6 +44,17 @@ export function fmtDate(s: string | null | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** "Wednesday, 16 Dec 2026" */
+export const fmtLongDate = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${fmtDate(toISODate(d))}`;
+
+/** "10:04:28 AM" (seconds optional) */
+export function fmtClock(d: Date, seconds = true): string {
+  const h = d.getHours();
+  return `${h % 12 || 12}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** "15 Dec 2026, 9:30 PM" in the phone's time zone, from an ISO timestamp */
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';

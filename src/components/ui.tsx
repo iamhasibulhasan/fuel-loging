@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   Image,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -28,16 +28,42 @@ export function Icon({ name, size = 20, color = colors.text }: { name: IconName 
   return <MaterialCommunityIcons name={name as IconName} size={size} color={color} />;
 }
 
+/**
+ * How much of this view the on-screen keyboard covers, in dp.
+ * Android apps are edge-to-edge, so the window no longer shrinks when the keyboard opens. The
+ * view's real position on screen is measured (not relative to its parent, as KeyboardAvoidingView
+ * does), so it is right under a header, above the tab bar and on screens without either.
+ */
+function useKeyboardOverlap(ref: RefObject<ComponentRef<typeof View> | null>): number {
+  const [overlap, setOverlap] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      ref.current?.measureInWindow((_x, y, _w, h) => setOverlap(Math.max(0, Math.round(y + h - e.endCoordinates.screenY))));
+    });
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOverlap(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [ref]);
+  return overlap;
+}
+
 export function Screen({ children, padded = true }: { children: ReactNode; padded?: boolean }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // Padding the part the keyboard covers makes the ScrollView shorter; the ScrollView then
+  // scrolls the focused field back into view, and the last fields can be scrolled to.
+  const keyboard = useKeyboardOverlap(ref);
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View ref={ref} style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: keyboard }}>
       <ScrollView
         contentContainerStyle={[padded && { padding: 12 }, { paddingBottom: 28, width: '100%', maxWidth: 600, alignSelf: 'center' }]}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
